@@ -1,5 +1,3 @@
-"""Streamlit-siden. Start med: uv run streamlit run src/bankapp/dashboard.py"""
-
 import httpx
 import plotly.express as px
 import streamlit as st
@@ -17,8 +15,6 @@ from bankapp.models import format_kr
 st.set_page_config(page_title="Mine transaktioner", layout="wide")
 st.title("Mine transaktioner")
 
-# Import af CSV i sidebaren. En ny fil erstatter al tidligere data.
-# Ligger før data hentes, så de nye rækker vises med det samme.
 st.sidebar.header("Importér CSV")
 st.sidebar.caption("En ny fil erstatter de data, der er importeret før.")
 uploaded = st.sidebar.file_uploader("Vælg en CSV-fil fra banken", type="csv")
@@ -73,10 +69,10 @@ st.dataframe(rows, hide_index=True, width="stretch")
 
 st.subheader("Forbrug pr. periode")
 col_start, col_end, col_top = st.columns(3)
-start = col_start.selectbox("Fra måned", months)  # kun måneder, der findes i data
+start = col_start.selectbox("Fra måned", months)
 end = col_end.selectbox("Til måned", months)
 
-if start > end:  # "2026-11" > "2026-10", så tekst kan sammenlignes direkte
+if start > end:
     st.warning("Fra-måneden skal være før eller lig med til-måneden.")
     st.stop()
 
@@ -85,7 +81,7 @@ spending = get_spending(start, end)
 if not spending:
     st.info("Ingen udgifter i den valgte periode.")
 else:
-    choices = list(range(1, len(spending) + 1))  # 1, 2, ..., antal tekster
+    choices = list(range(1, len(spending) + 1))
     top = col_top.selectbox(
         "Antal i diagrammet", choices, index=min(8, len(spending)) - 1
     )
@@ -102,7 +98,7 @@ else:
 
     names = []
     values = []
-    for row in spending[:top]:  # kun de største, så mange som valgt
+    for row in spending[:top]:
         names.append(row["text"])
         values.append(row["spent"])
 

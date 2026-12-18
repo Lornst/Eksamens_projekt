@@ -1,5 +1,3 @@
-"""Kommandolinjen: `bank import <fil>` og `bank list`."""
-
 import argparse
 import sys
 from pathlib import Path

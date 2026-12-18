@@ -41,7 +41,7 @@ Rigtige bankudtræk må ikke ligge i git. Derfor udelukker `.gitignore` alle CSV
 
 ## Hvordan appen er bygget op
 
-CSV-filen bliver læst og lavet om til Transaction objekter, som Pydantic tjekker. Derefter sendes de over HTTP til et Flask API, som gemmer dem i en SQLite database. Både kommandolinjen og Streamlit siden henter data fra API'et.
+CSV-filen bliver læst og lavet om til Transaction objekter, som Pydantic tjekker. Derefter sendes de over HTTP til et Flask API, som holder dem i en liste i hukommelsen. Både kommandolinjen og Streamlit siden henter data fra API'et.
 
 Filerne i `src/bankapp`:
 
@@ -49,9 +49,7 @@ Filerne i `src/bankapp`:
 
 `csv_reader.py` læser CSV-filen, omregner dansk dato og beløb og laver Transaction objekter.
 
-`db.py` opretter tabellen og gemmer og henter data fra SQLite.
-
-`api.py` er Flask API'et.
+`api.py` er Flask API'et. Det holder transaktionerne i en liste og regner måneder og forbrug ud.
 
 `client.py` laver HTTP kald til API'et med httpx.
 
@@ -59,7 +57,7 @@ Filerne i `src/bankapp`:
 
 `dashboard.py` er Streamlit siden.
 
-`config.py` læser API_URL og DB_PATH fra `.env`.
+`config.py` læser API_URL fra `.env`.
 
 ## API
 
@@ -73,13 +71,13 @@ Filerne i `src/bankapp`:
 
 ## Valg jeg har truffet
 
-Jeg bruger sqlite3 uden ORM, fordi der kun er en tabel, og ren SQL er nemmest at læse.
+Data gemmes kun i hukommelsen og ikke i en database. Formålet er at analysere en fil, ikke at gemme den, og så ligger der ingen bankdata tilbage på computeren. Når API'et genstartes, skal filen importeres igen.
 
 Jeg bruger argparse, fordi det ligger i standardbiblioteket.
 
 Import bruger PUT og ikke POST, fordi en import erstatter alle transaktioner, og det er det PUT betyder i HTTP.
 
-Beløb gemmes som tekst og bruges som Decimal i Python, så der ikke kommer afrundingsfejl.
+Beløb er Decimal i Python, så der ikke kommer afrundingsfejl, når de lægges sammen.
 
 Der er ikke noget login, fordi appen er lavet til at køre lokalt på din egen computer.
 
