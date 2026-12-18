@@ -15,3 +15,4 @@ dist/
 # Rigtige bankudtræk må aldrig i git. Kun mock-filen er tilladt.
 *.csv
 !data/mock_transaktioner.csv
+!data/mock_transaktioner_stor.csv
