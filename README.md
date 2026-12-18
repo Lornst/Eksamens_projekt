@@ -1,86 +1,91 @@
 # bankapp
 
-En lille app, der giver overblik over dine banktransaktioner. Du eksporterer en
-CSV-fil fra din netbank, importerer den med en kommando, og kan så se alle
-transaktioner i terminalen eller i en Streamlit-side med total ind, ud og netto.
+En app der giver overblik over dine banktransaktioner. Du eksporterer en CSV-fil fra din netbank og importerer den i appen. Så kan du se alle transaktioner, hvor meget du har fået ind og brugt, og et cirkeldiagram over hvor pengene er gået hen i en periode, du selv vælger.
 
-Det er version 1: import og visning af alle transaktioner. API'et er bygget, så
-der nemt kan komme flere funktioner til (filtre, månedsoversigt, grafer).
+## Hvorfor
 
-## Sådan kører du det
+Bankens egen app viser posteringerne en ad gangen, men det er svært at se, hvor mange penge man egentlig bruger hos de forskellige steder over flere måneder. Bankapps samler ofte i faste kategorier, som ikke altid passer til ens eget forbrug.
 
-Kræver [uv](https://docs.astral.sh/uv/).
+Denne app viser forbruget direkte efter teksten fra banken, så du kan se præcis hvilke butikker og betalinger der fylder mest. Du vælger selv fra og til måned, og hvor mange der skal vises i diagrammet. Alt kører lokalt på din egen computer, så dine bankdata ikke sendes nogen steder hen.
+
+## Kør appen
+
+Start API'et og Streamlit i hver sin terminal:
 
 ```bash
-uv sync                      # installér afhængigheder
-cp .env.example .env         # valgfrit: ret API_URL eller DB_PATH
-
-uv run bank-api              # terminal 1: start API'et på http://127.0.0.1:5000
-
-uv run bank import data/mock_transaktioner.csv   # terminal 2: importér
-uv run bank list                                 # vis de 50 nyeste
-uv run bank list --limit 10
-
-uv run streamlit run src/bankapp/dashboard.py    # åbn Streamlit-siden
+uv run bank-api
+uv run streamlit run src/bankapp/dashboard.py
 ```
 
-Importerer du den samme fil igen, springes transaktioner over, som allerede
-findes.
+Importer en CSV-fil i menuen til venstre, fx `data/mock_transaktioner.csv` med opdigtede data. En ny fil erstatter de gamle data.
 
-## CSV-formatet
+Fra terminalen:
 
-Filen skal se ud som bankens eksport: semikolon som skilletegn, Windows-1252
-tegnsæt, dansk dato og decimalkomma.
+```bash
+uv run bank import data/mock_transaktioner.csv
+uv run bank list --limit 10
+```
+
+Indstillinger kan ændres i `.env`, se `.env.example`.
+
+## CSV formatet
+
+Filen skal have samme format som bankens eksport. Kolonnerne er adskilt med semikolon, tegnsættet er Windows 1252, datoer skrives som dag, måned, år og beløb skrives med komma.
 
 ```
 "Dato";"Beløb";"Tekst";
 02-11-2026;-89,95;"Dankort-køb: Føtex Nørrebro";
 ```
 
-`data/mock_transaktioner.csv` er opdigtede data i samme format. Rigtige
-bankudtræk må ikke i git, og `.gitignore` udelukker alle andre CSV-filer.
+Rigtige bankudtræk må ikke ligge i git. Derfor udelukker `.gitignore` alle CSV-filer undtagen mock filen.
 
-## Opbygning
+## Hvordan appen er bygget op
 
-```
-CSV ─► csv_reader (Pydantic) ─► CLI ─HTTP─► Flask API ─► SQLite
-                                               ▲
-                              Streamlit ─HTTP──┘
-```
+CSV-filen bliver læst og lavet om til Transaction objekter, som Pydantic tjekker. Derefter sendes de over HTTP til et Flask API, som gemmer dem i en SQLite database. Både kommandolinjen og Streamlit siden henter data fra API'et.
 
-| Fil | Ansvar |
-| --- | --- |
-| `src/bankapp/models.py` | `Transaction` (Pydantic) omdanner dansk dato og beløb |
-| `src/bankapp/csv_reader.py` | Læser CSV-filen til en liste af `Transaction` |
-| `src/bankapp/db.py` | Opretter tabellen, gemmer og henter fra SQLite |
-| `src/bankapp/api.py` | Flask: `GET /transactions` og `POST /transactions` |
-| `src/bankapp/client.py` | httpx-kald til API'et med forståelige fejlbeskeder |
-| `src/bankapp/cli.py` | `bank import` og `bank list` (argparse) |
-| `src/bankapp/dashboard.py` | Streamlit-siden |
-| `src/bankapp/config.py` | Læser `API_URL` og `DB_PATH` fra `.env` |
+Filerne i `src/bankapp`:
 
-### API
+`models.py` indeholder Pydantic modellen Transaction og funktionen format_kr, som viser beløb på dansk.
 
-| Metode | Sti | Beskrivelse |
-| --- | --- | --- |
-| GET | `/transactions` | Alle transaktioner, nyeste først |
-| POST | `/transactions` | Body: JSON-liste af `{date, amount, text}`. Svar `201` med `{inserted, skipped}`, eller `400` ved ugyldige data |
+`csv_reader.py` læser CSV-filen, omregner dansk dato og beløb og laver Transaction objekter.
 
-Beløb sendes som tekst (`"-89.95"`) og gemmes som tekst i databasen, så der
-ikke opstår afrundingsfejl. I Python er de `Decimal`.
+`db.py` opretter tabellen og gemmer og henter data fra SQLite.
 
-## Valg og kendte begrænsninger
+`api.py` er Flask API'et.
 
-- **sqlite3 uden ORM**: én tabel, så ren SQL er nemmest at læse og forklare.
-- **argparse**: ligger i standardbiblioteket, så CLI'en kræver ingen ekstra pakke.
-- **Dubletter** genkendes på dato + beløb + tekst. To helt ens køb samme dag
-  bliver derfor kun gemt én gang.
-- Der er ingen login. API'et er tænkt til at køre lokalt på din egen maskine.
+`client.py` laver HTTP kald til API'et med httpx.
+
+`cli.py` er kommandolinjen med `bank import` og `bank list`.
+
+`dashboard.py` er Streamlit siden.
+
+`config.py` læser API_URL og DB_PATH fra `.env`.
+
+## API
+
+`GET /transactions` giver alle transaktioner, nyeste først.
+
+`PUT /transactions` erstatter alle transaktioner med dem, der sendes med som en JSON liste. Svarer med 400, hvis data er ugyldige.
+
+`GET /months` giver de måneder, der findes i data.
+
+`GET /spending?start=2026-10&end=2026-12` giver forbruget pr. tekst i perioden, største først.
+
+## Valg jeg har truffet
+
+Jeg bruger sqlite3 uden ORM, fordi der kun er en tabel, og ren SQL er nemmest at læse.
+
+Jeg bruger argparse, fordi det ligger i standardbiblioteket.
+
+Import bruger PUT og ikke POST, fordi en import erstatter alle transaktioner, og det er det PUT betyder i HTTP.
+
+Beløb gemmes som tekst og bruges som Decimal i Python, så der ikke kommer afrundingsfejl.
+
+Der er ikke noget login, fordi appen er lavet til at køre lokalt på din egen computer.
 
 ## Udvikling
 
 ```bash
-uv run pytest                 # tests
-uv run ruff check .           # lint
-uv run ruff format .          # formatering
+uv run ruff check .
+uv run ruff format .
 ```
