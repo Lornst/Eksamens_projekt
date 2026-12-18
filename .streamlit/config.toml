@@ -1,0 +1,3 @@
+[browser]
+# Send ikke brugsstatistik til Streamlit (det er en app med bankdata)
+gatherUsageStats = false
